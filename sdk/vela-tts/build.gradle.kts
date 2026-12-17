@@ -47,6 +47,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(project(":vela-sherpa"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }
