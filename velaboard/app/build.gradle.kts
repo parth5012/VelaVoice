@@ -205,6 +205,7 @@ dependencies {
     implementation("com.velavoice.sdk:vela-core:1.0.0")
     implementation("com.velavoice.sdk:vela-cleaner:1.0.0")
     implementation("com.velavoice.sdk:vela-voice-ui:1.0.0")
+    implementation("com.velavoice.sdk:vela-tts:1.0.0")
 
     // test
     testImplementation(kotlin("test"))

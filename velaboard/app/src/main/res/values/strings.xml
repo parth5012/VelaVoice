@@ -363,6 +363,8 @@
     <string name="voice_threads_title">Thread Count</string>
     <string name="voice_threads_summary">CPU threads for inference (default 4)</string>
     <string name="dictation_tile_label">Vela Dictate</string>
+    <string name="screen_reader_tile_label">Vela Read Screen</string>
+    <string name="screen_reader_service_description">Reads the current screen aloud and scrolls while reading. It skips password fields and stops when you tap the tile again.</string>
     <string name="voice_custom_fillers_title">Custom Filler Words</string>
     <string name="voice_custom_fillers_summary">Comma-separated filler words to remove (e.g. um,uh,like)</string>
     <string name="voice_spoken_commands_title">Spoken Commands</string>
