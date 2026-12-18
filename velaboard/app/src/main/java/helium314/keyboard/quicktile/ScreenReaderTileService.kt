@@ -46,17 +46,28 @@ class ScreenReaderTileService : TileService() {
             }
             return
         }
-        val started = ScreenReaderController.toggle()
-        if (started) {
-            handler.post {
-                Toast.makeText(
-                    applicationContext,
-                    "Reading screen. Tap the tile again to stop.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+        if (ScreenReaderController.isReading()) {
+            ScreenReaderController.stop()
+            refresh()
+        } else {
+            // The quick-settings shade is the active window while it is open.
+            // Start after it collapses so the app behind it gets read.
+            handler.postDelayed({
+                ScreenReaderController.start()
+                refresh()
+                if (ScreenReaderController.isReading()) {
+                    Toast.makeText(
+                        applicationContext,
+                        "Reading screen. Tap the tile again to stop.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }, SHADE_COLLAPSE_DELAY_MS)
         }
-        refresh()
+    }
+
+    private companion object {
+        const val SHADE_COLLAPSE_DELAY_MS = 600L
     }
 
     private fun refresh() {
