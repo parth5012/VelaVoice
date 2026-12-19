@@ -44,7 +44,9 @@ dependencies {
     implementation(project(":vela-common"))
     implementation(project(":vela-whisper"))
     api(files("libs/sherpa-onnx-classes.jar"))
-    api("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    // Exact ONNX Runtime build the sherpa JNI was linked against (VERS_1.28.2).
+    // Never add onnxruntime-android here: it ships a second libonnxruntime.so.
+    api(project(":vela-ort"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }

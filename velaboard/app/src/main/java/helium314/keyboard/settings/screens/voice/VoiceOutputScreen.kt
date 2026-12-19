@@ -208,10 +208,11 @@ fun VoiceOutputScreen(onClickBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(onClick = {
-                            VelaTtsManager.speak(
+                            val started = VelaTtsManager.speak(
                                 context,
                                 "Hello. This is the Vela voice speaking on your device."
                             )
+                            note = if (started) null else "Could not start speech. Try another voice."
                         }) { Text("Test voice") }
                         OutlinedButton(onClick = { VelaTtsManager.stop() }) { Text("Stop") }
                     }
