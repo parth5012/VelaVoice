@@ -49,9 +49,13 @@ dependencies {
     // onnxruntime-genai-android is NOT on Maven Central; it is published to
     // mavenLocal from the GitHub-release AAR (see README / commit message).
     // Its native libonnxruntime-genai.so dlopens libonnxruntime.so at runtime,
-    // which is provided by onnxruntime-android (Maven Central).
-    implementation(libs.onnxruntime.genai.android)
-    implementation(libs.onnxruntime.android)
+    // provided by :vela-ort (the exact build the vendored sherpa JNI needs).
+    // onnxruntime-android is excluded: it would package a second
+    // libonnxruntime.so and an unused libonnxruntime4j_jni.so.
+    implementation(libs.onnxruntime.genai.android) {
+        exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
+    }
+    implementation(project(":vela-ort"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }

@@ -25,6 +25,7 @@ import helium314.keyboard.settings.screens.voice.VoiceScribeScreen
 import helium314.keyboard.settings.screens.voice.VoiceDictionaryScreen
 import helium314.keyboard.settings.screens.voice.VoiceSyncScreen
 import helium314.keyboard.settings.screens.voice.VoiceGeneralScreen
+import helium314.keyboard.settings.screens.voice.VoiceOutputScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
@@ -122,6 +123,7 @@ fun SettingsNavHost(
                 onClickDictionary = { navController.navigate(SettingsDestination.VoiceDictionary) },
                 onClickSync = { navController.navigate(SettingsDestination.VoiceSync) },
                 onClickGeneral = { navController.navigate(SettingsDestination.VoiceGeneral) },
+                onClickOutput = { navController.navigate(SettingsDestination.VoiceOutput) },
                 onClickBack = ::goBack,
             )
         }
@@ -142,6 +144,9 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.VoiceGeneral) {
             VoiceGeneralScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.VoiceOutput) {
+            VoiceOutputScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Debug) {
             DebugScreen(onClickBack = ::goBack)
@@ -191,6 +196,7 @@ fun SettingsNavHost(
     const val VoiceDictionary = "voice/dictionary"
     const val VoiceSync = "voice/sync"
     const val VoiceGeneral = "voice/general"
+    const val VoiceOutput = "voice/output"
     const val About = "about"
     const val TextCorrection = "text_correction"
     const val Preferences = "preferences"

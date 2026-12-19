@@ -11,6 +11,7 @@ class VoiceImePackage : ReactPackage {
         val modules = ArrayList<NativeModule>()
         modules.add(ModelVerifierModule(reactContext))
         modules.add(GoogleDriveSyncModule(reactContext))
+        modules.add(TtsSpeakerModule(reactContext))
         return modules
     }
 

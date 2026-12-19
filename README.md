@@ -80,8 +80,10 @@ built on appcompat/material.
 - `com.microsoft.onnxruntime:onnxruntime-genai-android:0.15.0` — GenAI Java API + native
   `libonnxruntime-genai.so` / `libonnxruntime-genai-jni.so`. **This artifact is NOT on
   Maven Central.**
-- `com.microsoft.onnxruntime:onnxruntime-android:1.22.0` — provides `libonnxruntime.so`,
-  which `libonnxruntime-genai.so` loads at runtime (Maven Central).
+- `libonnxruntime.so` is provided by the `:vela-ort` module, which vendors the exact
+  ONNX Runtime build (1.28.2) that the sherpa-onnx JNI libraries are linked against.
+  `onnxruntime-android` is excluded on purpose: it ships a second, incompatible
+  `libonnxruntime.so` (1.22.0). See `sdk/vela-ort/README.md`.
 
 ### One-time local setup (required before building)
 

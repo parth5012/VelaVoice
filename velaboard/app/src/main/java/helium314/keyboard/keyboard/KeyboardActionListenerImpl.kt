@@ -5,6 +5,8 @@ import android.text.InputType
 import android.util.SparseArray
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodSubtype
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.core.util.forEach
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
@@ -30,6 +32,7 @@ import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.tts.VelaTtsManager
 import kotlin.math.abs
 
 class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inputLogic: InputLogic) : KeyboardActionListener {
@@ -109,6 +112,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         when (primaryCode) {
+            KeyCode.SPEAK_TEXT -> {
+                toggleSpeak()
+                return
+            }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 settings.toggleAlwaysIncognitoMode()
@@ -403,6 +410,41 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     private fun performHapticFeedback(hapticEvent: HapticEvent) {
         audioAndHapticFeedbackManager.performHapticFeedback(keyboardSwitcher.visibleKeyboardView, hapticEvent)
+    }
+
+    /**
+     * Reads the selected text, the whole field, or the clipboard aloud.
+     * A second trigger while speaking stops playback. Sensitive fields are
+     * never read (same verdict the transcription path uses).
+     */
+    private fun toggleSpeak() {
+        if (VelaTtsManager.isSpeaking()) {
+            VelaTtsManager.stop()
+            return
+        }
+        if (com.velavoice.sdk.PrivacyGuard.isPrivacySensitiveEditor(latinIME.currentInputEditorInfo, true)) {
+            return
+        }
+        val selected = runCatching { connection.getSelectedText(0)?.toString() }
+            .getOrNull().orEmpty()
+        val field = selected.ifBlank {
+            runCatching {
+                connection.getTextBeforeCursor(4000, 0)?.toString().orEmpty() +
+                    connection.getTextAfterCursor(4000, 0)?.toString().orEmpty()
+            }.getOrDefault("")
+        }.trim()
+        val text = field.ifBlank {
+            val clipboard = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = clipboard?.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(latinIME)?.toString().orEmpty()
+            } else {
+                ""
+            }
+        }.trim()
+        if (text.isNotBlank()) {
+            VelaTtsManager.speak(latinIME, text)
+        }
     }
 
     private fun getHardwareKeyEventDecoder(deviceId: Int): HardwareEventDecoder {

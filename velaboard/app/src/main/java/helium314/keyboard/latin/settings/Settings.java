@@ -58,6 +58,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_VELA_MODEL_PATH = "vela_model_path";
     // Ticket 806 (map #290): per-app default-local-model selection (registry id).
     public static final String PREF_VELA_SELECTED_MODEL = "vela_selected_model";
+    public static final String PREF_VELA_TTS_VOICE = "vela_tts_voice";
+    public static final String PREF_VELA_TTS_RATE = "vela_tts_rate";
+    public static final String PREF_VELA_TTS_PITCH = "vela_tts_pitch";
     public static final String PREF_VELA_UI_STYLE = "vela_ui_style";
     public static final String PREF_VELA_LLM_TOGGLE = "vela_llm_toggle";
     public static final String PREF_VELA_LLM_MODEL_PATH = "vela_llm_model_path";

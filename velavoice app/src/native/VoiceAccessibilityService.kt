@@ -15,11 +15,11 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import android.database.sqlite.SQLiteDatabase
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -56,6 +56,8 @@ import com.velavoice.sdk.sanitizeApiErrorBody
 import com.velavoice.sdk.AudioRecorder
 import com.velavoice.sdk.AmplitudeCoalescer
 import com.velavoice.sdk.ModelRegistry
+import com.velavoice.sdk.tts.SpeakerListener
+import com.velavoice.sdk.tts.VelaSpeaker
 
 class VoiceAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
@@ -107,8 +109,19 @@ class VoiceAccessibilityService : AccessibilityService() {
     private lateinit var statusText: TextView
     private lateinit var waveformView: WaveformView
     private lateinit var micButton: Button
+    private lateinit var readButton: Button
     private lateinit var controlPane: LinearLayout
     private lateinit var dragHandle: View
+
+    // Screen reading (on-device TTS): reads the active window aloud and
+    // scrolls it forward when the spoken queue drains.
+    private var speaker: VelaSpeaker? = null
+    private var isReadingScreen = false
+    private val readHandler = Handler(Looper.getMainLooper())
+    private val spokenLines = LinkedHashSet<String>()
+    private var pendingScroll: Runnable? = null
+    private var emptyScrolls = 0
+    private var scrollCount = 0
 
     private val SAMPLE_RATE = 16000
     private val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
@@ -180,31 +193,24 @@ class VoiceAccessibilityService : AccessibilityService() {
             if (isSessionActive()) {
                 recheckSessionPrivacy()
             }
-        }
-        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-
-            val keyboardVisible = isKeyboardVisible()
-            floatingLayout?.post {
-                floatingLayout?.visibility = if (keyboardVisible) View.VISIBLE else View.GONE
+            // Screen reading must also stop when focus lands on a sensitive
+            // field (password / PII): never read those aloud. A null focus is
+            // fine for reading arbitrary screens, so only a real node blocks.
+            val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (isReadingScreen && focused != null &&
+                PrivacyGuard.isSensitiveAccessibilityNode(focused)
+            ) {
+                stopScreenReading()
             }
         }
-    }
-
-    private fun isKeyboardVisible(): Boolean {
-        val localWindows = try {
-            windows
-        } catch (e: Exception) {
-            null
-        }
-        if (localWindows != null) {
-            for (window in localWindows) {
-                if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                    return true
-                }
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && isReadingScreen) {
+            // Content changed after a scroll: continue sooner than the settle
+            // timeout, but debounce so mid-render snapshots are not spoken.
+            pendingScroll?.let { pending ->
+                readHandler.removeCallbacks(pending)
+                readHandler.postDelayed(pending, CONTENT_CHANGE_DEBOUNCE_MS)
             }
         }
-        return false
     }
 
     override fun onInterrupt() {
@@ -215,6 +221,7 @@ class VoiceAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Log.d("VoiceAccessibility", "Service Connected")
         setupFloatingButton()
+        setupSpeaker()
     }
 
     private fun setupFloatingButton() {
@@ -322,6 +329,22 @@ class VoiceAccessibilityService : AccessibilityService() {
         }
 
         container.addView(micButton)
+
+        val readColor = Color.parseColor(if (isDark) "#89b4fa" else "#1e66f5")
+        readButton = Button(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                (56 * density).toInt(),
+                (56 * density).toInt()
+            ).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = (8 * density).toInt()
+            }
+            styleButton(this, "🔊", readColor, micTextColor, density, sansSerifMedium)
+            contentDescription = "Read the screen aloud"
+            setOnClickListener { toggleScreenReading() }
+        }
+        container.addView(readButton)
+
         floatingLayout?.addView(container)
 
         var initialX = 0
@@ -348,7 +371,9 @@ class VoiceAccessibilityService : AccessibilityService() {
             }
         }
 
-        floatingLayout?.visibility = if (isKeyboardVisible()) View.VISIBLE else View.GONE
+        // Always visible while the accessibility service is enabled: screen
+        // reading must be reachable in apps where no keyboard is open.
+        floatingLayout?.visibility = View.VISIBLE
         windowManager?.addView(floatingLayout, floatingLayoutParams)
     }
 
@@ -475,6 +500,198 @@ class VoiceAccessibilityService : AccessibilityService() {
             setColor(backgroundColor)
             setCornerRadius(cornerRadius)
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // Screen reading (on-device TTS)
+    // ──────────────────────────────────────────────
+
+    private fun setupSpeaker() {
+        speaker = VelaSpeaker(this).also { tts ->
+            tts.listener = object : SpeakerListener {
+                override fun onSpeakingFinished() {
+                    readHandler.post {
+                        if (!isReadingScreen) return@post
+                        val root = rootInActiveWindow
+                        if (root == null) {
+                            stopScreenReading()
+                        } else {
+                            scrollAndContinue(root)
+                        }
+                    }
+                }
+
+                override fun onError(message: String) {
+                    Log.w("VoiceAccessibility", "TTS error: $message")
+                    readHandler.post { if (isReadingScreen) stopScreenReading() }
+                }
+            }
+        }
+    }
+
+    private fun toggleScreenReading() {
+        if (isReadingScreen) stopScreenReading() else startScreenReading()
+    }
+
+    private fun startScreenReading() {
+        if (isReadingScreen) return
+        val tts = speaker ?: return
+        val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null && PrivacyGuard.isSensitiveAccessibilityNode(focused)) {
+            Toast.makeText(this, "Sensitive screen: reading blocked", Toast.LENGTH_SHORT).show()
+            return
+        }
+        tts.withReady { ready ->
+            if (!ready) {
+                Toast.makeText(this, "No offline text-to-speech voice available", Toast.LENGTH_SHORT).show()
+                return@withReady
+            }
+            if (isReadingScreen) return@withReady
+            val root = rootInActiveWindow
+            if (root == null) {
+                Toast.makeText(this, "No screen content to read", Toast.LENGTH_SHORT).show()
+                return@withReady
+            }
+            isReadingScreen = true
+            spokenLines.clear()
+            emptyScrolls = 0
+            scrollCount = 0
+            updateReadButton()
+            Toast.makeText(this, "Reading screen", Toast.LENGTH_SHORT).show()
+            speakVisibleContent(root)
+        }
+    }
+
+    private fun stopScreenReading() {
+        if (!isReadingScreen) return
+        isReadingScreen = false
+        pendingScroll?.let { readHandler.removeCallbacks(it) }
+        pendingScroll = null
+        speaker?.stop()
+        updateReadButton()
+    }
+
+    /**
+     * Speaks every not-yet-spoken line of the active window, then scrolls.
+     * Lines are remembered across scrolls so the same sentence is not read
+     * twice; the memory is bounded so a long document cannot grow it forever.
+     */
+    private fun speakVisibleContent(root: AccessibilityNodeInfo) {
+        if (!isReadingScreen) return
+        val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null && PrivacyGuard.isSensitiveAccessibilityNode(focused)) {
+            stopScreenReading()
+            return
+        }
+        val lines = mutableListOf<String>()
+        collectReadableLines(root, lines)
+
+        val fresh = mutableListOf<String>()
+        for (line in lines) {
+            if (spokenLines.add(line)) {
+                fresh.add(line)
+                while (spokenLines.size > MAX_SPOKEN_MEMORY) {
+                    val oldest = spokenLines.iterator()
+                    if (oldest.hasNext()) {
+                        oldest.next()
+                        oldest.remove()
+                    } else {
+                        break
+                    }
+                }
+            }
+        }
+
+        if (fresh.isEmpty()) {
+            scrollAndContinue(root)
+            return
+        }
+        emptyScrolls = 0
+        if (speaker?.speak(fresh.joinToString("\n")) != true) {
+            stopScreenReading()
+        }
+    }
+
+    /** Depth-first walk in reading order; password nodes are never spoken. */
+    private fun collectReadableLines(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+        if (node == null || !node.isVisibleToUser) return
+        if (node.isPassword) return
+        val text = node.text?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty() && out.lastOrNull() != text) out.add(text)
+        val description = node.contentDescription?.toString()?.trim().orEmpty()
+        if (description.isNotEmpty() && out.lastOrNull() != description) out.add(description)
+        for (i in 0 until node.childCount) {
+            collectReadableLines(node.getChild(i), out)
+        }
+    }
+
+    private fun findScrollableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null || !node.isVisibleToUser) return null
+        if (node.isScrollable &&
+            node.actionList?.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } == true
+        ) {
+            return node
+        }
+        for (i in 0 until node.childCount) {
+            findScrollableNode(node.getChild(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun scrollAndContinue(root: AccessibilityNodeInfo) {
+        if (!isReadingScreen) return
+        if (scrollCount >= MAX_SCROLLS || emptyScrolls > MAX_EMPTY_SCROLLS) {
+            stopScreenReading()
+            return
+        }
+        val scrollable = findScrollableNode(root)
+        if (scrollable == null) {
+            stopScreenReading()
+            return
+        }
+        val scrolled = try {
+            scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        } catch (e: Exception) {
+            false
+        }
+        if (!scrolled) {
+            stopScreenReading()
+            return
+        }
+        scrollCount++
+        emptyScrolls++
+        scheduleReadAfterScroll()
+    }
+
+    private fun scheduleReadAfterScroll() {
+        pendingScroll?.let { readHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            pendingScroll = null
+            if (!isReadingScreen) return@Runnable
+            val root = rootInActiveWindow
+            if (root == null) {
+                stopScreenReading()
+                return@Runnable
+            }
+            speakVisibleContent(root)
+        }
+        pendingScroll = runnable
+        // Fallback when the app does not emit TYPE_WINDOW_CONTENT_CHANGED.
+        readHandler.postDelayed(runnable, SCROLL_SETTLE_MS)
+    }
+
+    private fun updateReadButton() {
+        if (!::readButton.isInitialized) return
+        val density = resources.displayMetrics.density
+        val color = if (isReadingScreen) {
+            Color.parseColor("#f38ba8")
+        } else {
+            Color.parseColor("#89b4fa")
+        }
+        readButton.text = if (isReadingScreen) "⏹" else "🔊"
+        readButton.background = createCapsuleDrawable(color, 100f * density)
+        readButton.contentDescription =
+            if (isReadingScreen) "Stop reading the screen" else "Read the screen aloud"
     }
 
     private fun toggleRecording() {
@@ -1578,8 +1795,20 @@ class VoiceAccessibilityService : AccessibilityService() {
         cachedLlmModelPath = null
         llmModelPathResolved = false
         TextCleaner.clearCache()
+        stopScreenReading()
+        readHandler.removeCallbacksAndMessages(null)
+        speaker?.release()
+        speaker = null
         floatingLayout?.let {
             windowManager?.removeView(it)
         }
+    }
+
+    private companion object {
+        const val MAX_SCROLLS = 200
+        const val MAX_EMPTY_SCROLLS = 2
+        const val SCROLL_SETTLE_MS = 1200L
+        const val CONTENT_CHANGE_DEBOUNCE_MS = 250L
+        const val MAX_SPOKEN_MEMORY = 120
     }
 }
