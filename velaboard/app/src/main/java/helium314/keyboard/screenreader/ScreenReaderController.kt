@@ -24,14 +24,18 @@ object ScreenReaderController {
     private const val SETTLE_MS = 1200L
     private const val DEBOUNCE_MS = 250L
     private const val MAX_SPOKEN_MEMORY = 120
+    private const val MAX_START_ATTEMPTS = 8
+    private const val START_RETRY_MS = 300L
 
     private var service: ScreenReaderService? = null
     private val handler = Handler(Looper.getMainLooper())
     private val spoken = LinkedHashSet<String>()
     private var reading = false
     private var pending: Runnable? = null
+    private var pendingStart: Runnable? = null
     private var emptyScrolls = 0
     private var scrolls = 0
+    private var startAttempts = 0
 
     /** Notified on the main thread when a session starts or stops. */
     @Volatile
@@ -64,6 +68,19 @@ object ScreenReaderController {
         val focused = svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (focused != null && PrivacyGuard.isSensitiveAccessibilityNode(focused)) return false
         val root = svc.rootInActiveWindow ?: return false
+        // The tile is tapped inside the quick-settings shade; that shade is the
+        // active window for a moment after the tap. Wait until it collapses
+        // instead of reading the shade itself.
+        if (root.packageName == SYSTEM_UI_PACKAGE) {
+            if (startAttempts >= MAX_START_ATTEMPTS) {
+                startAttempts = 0
+                return false
+            }
+            startAttempts++
+            scheduleStartRetry()
+            return true
+        }
+        startAttempts = 0
 
         reading = true
         spoken.clear()
@@ -85,6 +102,9 @@ object ScreenReaderController {
     }
 
     fun stop() {
+        pendingStart?.let { handler.removeCallbacks(it) }
+        pendingStart = null
+        startAttempts = 0
         if (!reading) return
         reading = false
         pending?.let { handler.removeCallbacks(it) }
@@ -188,6 +208,16 @@ object ScreenReaderController {
         if (root == null) stop() else scrollAndContinue(svc, root)
     }
 
+    private fun scheduleStartRetry() {
+        pendingStart?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable {
+            pendingStart = null
+            start()
+        }
+        pendingStart = runnable
+        handler.postDelayed(runnable, START_RETRY_MS)
+    }
+
     private fun collectReadableLines(node: AccessibilityNodeInfo?, out: MutableList<String>) {
         if (node == null || !node.isVisibleToUser) return
         if (node.isPassword) return
@@ -212,4 +242,6 @@ object ScreenReaderController {
         }
         return null
     }
+
+    private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
 }
