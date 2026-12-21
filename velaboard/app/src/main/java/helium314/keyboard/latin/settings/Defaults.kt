@@ -205,6 +205,9 @@ object Defaults {
     const val PREF_VELA_MODEL_PATH = ""
     // Ticket 806: empty = no explicit selection (registry fallback order applies).
     const val PREF_VELA_SELECTED_MODEL = ""
+    const val PREF_VELA_TTS_VOICE = ""
+    const val PREF_VELA_TTS_RATE = 100
+    const val PREF_VELA_TTS_PITCH = 100
     const val PREF_VELA_UI_STYLE = "vela"
     const val PREF_VELA_LLM_TOGGLE = false
     const val PREF_VELA_LLM_MODEL_PATH = ""

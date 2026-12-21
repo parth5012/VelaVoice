@@ -31,6 +31,7 @@ const SDK_COMPOSITE_INCLUDE = 'includeBuild("../../sdk")';
 const SDK_APP_DEPS = [
   'implementation("com.velavoice.sdk:vela-core:1.0.0")',
   'implementation("com.velavoice.sdk:vela-voice-ui:1.0.0")',
+  'implementation("com.velavoice.sdk:vela-tts:1.0.0")',
 ];
 
 function ensureIncludeBuild(contents) {
@@ -218,7 +219,7 @@ function withVoiceIme(config) {
       // Write accessibility_service_config.xml
       const accessibilityXmlContent = `<?xml version="1.0" encoding="utf-8"?>
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
@@ -244,6 +245,7 @@ function withVoiceIme(config) {
         'VoiceImePackage.kt',
         'TranscriptionStorage.kt',
         'GoogleDriveSyncModule.kt',
+        'TtsSpeakerModule.kt',
       ];
 
       for (const fileName of filesToCopy) {

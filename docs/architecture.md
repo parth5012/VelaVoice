@@ -42,7 +42,7 @@ Entry `App.tsx` / `App.js` → components (`TranscriptionEditor`, `OverlayLogo`)
 
 ## External Dependencies & Integrations
 
-- **Microsoft ONNX Runtime GenAI** `onnxruntime-genai-android:0.15.0` — NOT on Maven Central; published to mavenLocal from a local AAR (gitignored at `sdk/vela-cleaner/libs/`). Paired with `onnxruntime-android:1.22.0` from Maven Central.
+- **Microsoft ONNX Runtime GenAI** `onnxruntime-genai-android:0.15.0` — NOT on Maven Central; published to mavenLocal from a local AAR (gitignored at `sdk/vela-cleaner/libs/`). Its `libonnxruntime.so` is provided by the `:vela-ort` module (ONNX Runtime 1.28.2, the build the vendored sherpa JNI is linked against); `onnxruntime-android` is excluded to avoid a second incompatible copy.
 - **Whisper/GGML** — vendored native code in `sdk/vela-whisper/src/main/cpp/` (`whisper.cpp`, `ggml`).
 - **HeliBoard** — upstream AOSP keyboard fork.
 - **Expo / React Native** for the companion app.

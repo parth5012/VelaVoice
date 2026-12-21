@@ -60,6 +60,10 @@ try {
     withDeps.includes('com.velavoice.sdk:vela-voice-ui:1.0.0'),
     'app build.gradle must contain vela-voice-ui dep after ensureSdkDeps'
   );
+  assert.ok(
+    withDeps.includes('com.velavoice.sdk:vela-tts:1.0.0'),
+    'app build.gradle must contain vela-tts dep after ensureSdkDeps'
+  );
   const twiceDeps = ensureSdkDeps(withDeps);
   assert.strictEqual(
     twiceDeps.split('com.velavoice.sdk:vela-core:1.0.0').length - 1,
@@ -70,6 +74,11 @@ try {
     twiceDeps.split('com.velavoice.sdk:vela-voice-ui:1.0.0').length - 1,
     1,
     'ensureSdkDeps must be idempotent for vela-voice-ui'
+  );
+  assert.strictEqual(
+    twiceDeps.split('com.velavoice.sdk:vela-tts:1.0.0').length - 1,
+    1,
+    'ensureSdkDeps must be idempotent for vela-tts'
   );
 
   console.log('PASS: withVoiceIme Gradle wiring helpers behave correctly (1.2 GREEN)');

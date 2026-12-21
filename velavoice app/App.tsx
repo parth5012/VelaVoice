@@ -28,9 +28,10 @@ import { useRecordingSim } from './src/hooks/useRecordingSim';
 import { EngineRoomScreen } from './src/components/engine/EngineRoomScreen';
 import { HubScreen } from './src/components/hub/HubScreen';
 import { StudioScreen } from './src/components/studio/StudioScreen';
+import { SpeakScreen } from './src/components/tts/SpeakScreen';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'hub' | 'studio' | 'engine'>('hub');
+  const [activeTab, setActiveTab] = useState<'hub' | 'studio' | 'engine' | 'speak'>('hub');
   
   // Model Management States
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -554,6 +555,9 @@ export default function App() {
             }}
           />
         )}
+        {activeTab === 'speak' && (
+          <SpeakScreen />
+        )}
       </View>
 
       {/* Recording Screen Simulation Sheet Overlay */}
@@ -624,6 +628,14 @@ export default function App() {
         >
           <Text style={[styles.tabIcon, activeTab === 'engine' && styles.tabTextActive]}>⚙️</Text>
           <Text style={[styles.tabLabel, activeTab === 'engine' && styles.tabTextActive]}>Engine Room</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.tabItem, activeTab === 'speak' && styles.tabItemActive]}
+          onPress={() => setActiveTab('speak')}
+        >
+          <Text style={[styles.tabIcon, activeTab === 'speak' && styles.tabTextActive]}>🔊</Text>
+          <Text style={[styles.tabLabel, activeTab === 'speak' && styles.tabTextActive]}>Speak</Text>
         </TouchableOpacity>
       </View>
 

@@ -27,6 +27,7 @@ fun VoiceHubScreen(
     onClickDictionary: () -> Unit,
     onClickSync: () -> Unit,
     onClickGeneral: () -> Unit,
+    onClickOutput: () -> Unit,
     onClickBack: () -> Unit,
 ) {
     SearchSettingsScreen(
@@ -61,6 +62,10 @@ fun VoiceHubScreen(
                 Preference(
                     name = "General",
                     onClick = onClickGeneral,
+                ) { NextScreenIcon() }
+                Preference(
+                    name = "Voice Output",
+                    onClick = onClickOutput,
                 ) { NextScreenIcon() }
             }
         }
