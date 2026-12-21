@@ -4,14 +4,14 @@
 
 ## Active Blockers
 
+_None._
+
 | ID | Date | Description | Attempted | Needs |
 |----|------|-------------|-----------|-------|
-| B1 | 2026-12-18 | Signed release APK cannot be built: `velaboard/heliboard-release.keystore` (or `../heliboard-release.keystore`) and `velaboard/.env` with `KEYSTORE_PASSWORD` are absent from this machine | `:app:compileDebugKotlin` and debug packaging run fine; `assembleRelease` fails without the signing config | Put the keystore + `.env` on this machine, or build/sign the release APK where they exist |
+| —  | —    | —           | —         | —     |
 
 ## Resolved Blockers
 
-_None yet._
-
 | ID | Date Resolved | Description | Resolution |
 |----|---------------|-------------|------------|
-| —  | —             | —           | —          |
+| B1 | 2026-12-21 | Signed release APK could not be built: keystore + `.env` absent on this machine | Keystore and `.env` fetched from the laptop (DESKTOP-IJO3ROS) into the gitignored `velaboard/` paths; VelaBoard 4.5 release APK built, verified against the 4.4 signing cert, and published as `velaboard-v4.5` |
