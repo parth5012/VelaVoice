@@ -24,7 +24,7 @@ object ScreenReaderController {
     private const val SETTLE_MS = 1200L
     private const val DEBOUNCE_MS = 250L
     private const val MAX_SPOKEN_MEMORY = 120
-    private const val MAX_START_ATTEMPTS = 8
+    private const val MAX_START_ATTEMPTS = 30
     private const val START_RETRY_MS = 300L
 
     private var service: ScreenReaderService? = null
